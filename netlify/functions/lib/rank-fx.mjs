@@ -416,8 +416,10 @@ export const tierFor = (n) => (n <= 1 ? 0 : n === 2 ? 1 : 2);
 /* card : la carte entière déjà dessinée { w, h, px }, avec un trou de HERO.H à
    heroY pour la bannière. emblems : { tierId: dataURI }. raster(svg) -> { w, h, px }.
    check() : appelé à chaque image ; lève une erreur si le temps est écoulé.
-   Renvoie { gif, frames, ms, still } ; still : la première image (RGBA). */
-export function rankGIF({ card, heroY, events, emblems = {}, raster, check = () => {}, tier = tierFor(events.length) }) {
+   left() : temps restant (ms) ; s'il n'y en a plus assez pour animer un joueur de
+   plus, on passe à la vue d'ensemble, où tout le monde figure.
+   Renvoie { gif, frames, ms, acts, still } ; still : la première image (RGBA). */
+export function rankGIF({ card, heroY, events, emblems = {}, raster, check = () => {}, left = () => Infinity, tier = tierFor(events.length) }) {
   const { fastCs, tolerance, moveDither, moveTol, restDither, calm } = TIERS[tier], slowCs = 10;
   const cache = {};
   const emblem = (id) => cache[id] || (cache[id] = emblems[id]
@@ -450,7 +452,10 @@ export function rankGIF({ card, heroY, events, emblems = {}, raster, check = () 
     for (let i = 1; i <= 8; i++) { buf.set(last); wipe(buf, next, Math.pow(i / 8, 0.85), col); G.add(buf, 0, heroY, W, H, sc, fastCs, i < 8 ? move : clean); check(); }
     last.set(next);
   };
-  acts.forEach((ev, i) => {
+  let played = 0, cost = 0;
+  for (const [i, ev] of acts.entries()) {
+    if (i && left() < cost * 1.4) break;                        // celui-ci + la fermeture
+    const t0 = left();
     const E = i ? make(ev) : cur; cur = null;
     // Palette de la scène : ses moments les plus différents.
     const samples = [last.slice()];
@@ -466,7 +471,8 @@ export function rankGIF({ card, heroY, events, emblems = {}, raster, check = () 
       cs += d;
     }
     drawEvent(E, end, last);
-  });
+    played++; cost = Math.max(cost, t0 - left() || 0);
+  }
   if (summary) cross(summary.buf, summary.col, scene([last, summary.buf], 3));
-  return { gif: G.finish(), frames: G.frames, ms: G.ms, still };
+  return { gif: G.finish(), frames: G.frames, ms: G.ms, acts: played, still };
 }

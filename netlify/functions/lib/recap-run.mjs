@@ -83,7 +83,7 @@ async function animate(recap, events, { icons, tz, site, fonts, wasm, resvg, fet
     const check = () => { if (Date.now() > deadline) throw new Error("temps écoulé"); };
     const ids = new Set(events.flatMap((e) => [e.from.id, e.to.id]));
     const [emblems, raster] = await Promise.all([tierIconsFor(ids, fetchImpl, "largeicon"), makeRaster({ wasm, fonts, resvg })]);
-    const card = raster(recapSVG(recap, { icons, tz, site, hero: HERO.H })), o = { card, heroY: HERO_Y, events, emblems, raster, check };
+    const card = raster(recapSVG(recap, { icons, tz, site, hero: HERO.H })), o = { card, heroY: HERO_Y, events, emblems, raster, check, left: () => deadline - Date.now() };
     let r = rankGIF(o);
     if (r.gif.length > GIF_MAX_BYTES) r = rankGIF({ ...o, tier: TIERS.length - 1 });
     if (r.gif.length > GIF_MAX_BYTES) throw new Error(`trop lourd (${(r.gif.length / 1e6).toFixed(1)} Mo)`);

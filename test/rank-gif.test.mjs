@@ -133,6 +133,10 @@ test("animation : vrai rendu, 1re image = état final, poids et durée tenus", a
   // En dehors de la bannière, rien ne bouge : les stats restent lisibles tout du long.
   assert.ok(f.slice(1).every((x) => x.y >= HERO_Y && x.y + x.h <= HERO_Y + HERO.H));
   assert.throws(() => rankGIF({ card, heroY: HERO_Y, events, raster, check: () => { throw new Error("temps écoulé"); } }), /temps écoulé/);
+  // Le temps presse : un seul joueur animé, puis la vue d'ensemble (pas d'abandon).
+  let clock = 1000; const short = rankGIF({ card, heroY: HERO_Y, events, raster, check: () => { clock -= 8; }, left: () => clock });
+  assert.equal(short.acts, 1);
+  assert.ok(clock > 0 && decode(short.gif).frames.length > 70);
   assert.deepEqual([1, 2, 3, 7].map((n) => TIERS[tierFor(n)].acts), [1, 2, 4, 4]);
 });
 
