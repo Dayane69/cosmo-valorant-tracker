@@ -38,6 +38,36 @@ export function rrBonuses(rr) {
   return out;
 }
 
+/* Le palier AVANT et APRÈS chaque partie classée : { id: { before, after } },
+   chacun { id, name }. « Avant », c'est le palier de la partie précédente de la
+   série. Si elle manque ou date d'un autre acte (les rangs sont remis à zéro :
+   ce n'est pas une descente), on le retrouve par l'elo d'avant la partie. */
+const TIER_NAMES = ["Iron 1", "Iron 2", "Iron 3", "Bronze 1", "Bronze 2", "Bronze 3", "Silver 1", "Silver 2", "Silver 3",
+  "Gold 1", "Gold 2", "Gold 3", "Platinum 1", "Platinum 2", "Platinum 3", "Diamond 1", "Diamond 2", "Diamond 3",
+  "Ascendant 1", "Ascendant 2", "Ascendant 3", "Immortal 1", "Immortal 2", "Immortal 3", "Radiant"];
+export function tierSteps(rr) {
+  const tierOf = (e) => {
+    const id = e && e.tier && e.tier.id != null ? Number(e.tier.id) : NaN;
+    return id >= 3 && id <= 27 ? { id, name: e.tier.name || TIER_NAMES[id - 3] } : null;   // 0-2 : non classé
+  };
+  const out = {};
+  let prev = null;
+  (rr || []).filter((e) => e && num(e.ts) > 0).slice().sort((a, b) => num(a.ts) - num(b.ts)).forEach((e) => {
+    const after = tierOf(e);
+    if (e.id && after) {
+      let before = prev && prev.season === e.season ? tierOf(prev) : null;
+      if (!before && e.elo != null && e.change != null) {
+        const id = Math.floor((num(e.elo) - num(e.change)) / 100) + 3;
+        // Au-delà d'Immortel 1, l'elo ne suit plus les paliers par tranches de 100.
+        if (id >= 3 && id < 24) before = { id, name: TIER_NAMES[id - 3] };
+      }
+      out[e.id] = { before: before || after, after };
+    }
+    prev = e;
+  });
+  return out;
+}
+
 /* Partie compacte (stored-matches v1) -> ce dont le récap a besoin. */
 export function normCompact(e) {
   const meta = (e && e.meta) || {}, st = (e && e.stats) || {}, tms = (e && e.teams) || {};
@@ -80,7 +110,7 @@ export function collectEntries(perMember) {
   const entries = [];
   (perMember || []).forEach(({ member, matches, rr, perf }) => {
     const rrBy = {}; (rr || []).forEach((e) => { if (e && e.id) rrBy[e.id] = e; });
-    const bonusBy = rrBonuses(rr);
+    const bonusBy = rrBonuses(rr), stepBy = tierSteps(rr);
     const pfBy = {}; (perf || []).forEach((e) => { if (e && e.id) pfBy[e.id] = e; });
     (matches || []).forEach((raw) => {
       const M = normCompact(raw);
@@ -90,6 +120,8 @@ export function collectEntries(perMember) {
       M.rrBonus = r && r.change != null ? num(bonusBy[M.id]) : 0;
       M.rr = r && r.change != null ? num(r.change) + M.rrBonus : null;
       M.tierAfter = r && r.tier ? r.tier.name : null;
+      M.step = stepBy[M.id] || null;
+      M.rrNow = r && r.rr != null ? num(r.rr) : null;
       M.ps = p && p.ps != null ? num(p.ps) : null;
       M.grade = p ? p.g || null : null;
       M.mvp = !!(p && p.mvp);
@@ -224,6 +256,23 @@ const mostCommon = (arr) => {
   return best;
 };
 
+/* Le changement de rang d'un joueur sur la session : du palier d'avant sa
+   première partie à celui d'après la dernière. Un aller-retour (monté puis
+   redescendu) ne compte pas : il finit où il a commencé. */
+export function rankChange(games) {
+  const G = games.filter((g) => g.step).sort((a, b) => a.t - b.t);
+  if (!G.length) return null;
+  const from = G[0].step.before, last = G[G.length - 1], to = last.step.after;
+  return from.id === to.id ? null : { up: to.id > from.id, from, to, rr: last.rrNow };
+}
+
+/* Les changements de rang à animer, montées d'abord, la plus haute en premier. */
+export function rankEvents(recap) {
+  return (recap.members || []).filter((m) => m.rank)
+    .map((m) => ({ name: m.name, color: m.color, gain: m.rr, ...m.rank }))
+    .sort((a, b) => b.up - a.up || b.to.id - a.to.id);
+}
+
 /* Le bilan de la session, prêt à dessiner. */
 export function buildRecap(s) {
   const per = {};
@@ -252,6 +301,7 @@ export function buildRecap(s) {
       mvps: G.filter((g) => g.mvp).length,
       together: G.filter((g) => g.together).length,
       tierAfter: (G.filter((g) => g.tierAfter).slice(-1)[0] || {}).tierAfter || null,
+      rank: rankChange(G),
     };
   });
   // Le meilleur de la session : la note Riot si tout le monde en a, sinon l'ACS.

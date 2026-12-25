@@ -36,11 +36,18 @@ function fmtDur(ms) {
 const text = (x, y, s, o = {}) =>
   `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${o.size || 20}" font-weight="${o.weight || 400}" fill="${o.fill || C.txt}"${o.anchor ? ` text-anchor="${o.anchor}"` : ""}${o.ls ? ` letter-spacing="${o.ls}"` : ""}>${xml(s)}</text>`;
 
-/* recap : sortie de buildRecap. opts : { icons: {agentId: dataURI}, tz, site } */
+/* La place de la bannière animée (RANK UP / RANK DOWN), sous l'en-tête. */
+export const HERO_Y = 214;
+
+/* recap : sortie de buildRecap. opts : { icons: {agentId: dataURI}, tz, site,
+   hero } — hero : hauteur à réserver pour la bannière animée (0 = aucune). La
+   carte a alors des coins droits : un GIF ne sait pas faire de bord lissé sur
+   du transparent. */
 export function recapSVG(recap, opts = {}) {
   const tz = opts.tz || "Europe/Paris", icons = opts.icons || {}, site = opts.site || "cosmo-valo.netlify.app";
   const rows = recap.members.slice(0, 8);
-  const ROW = 96, TOP = 250, FOOT = 170;
+  const hero = opts.hero || 0;
+  const ROW = 96, TOP = 250 + (hero ? hero + 20 : 0), FOOT = 170;
   const H = TOP + rows.length * ROW + FOOT;
   const usePS = recap.metric === "ps";
   const out = [];
@@ -48,7 +55,7 @@ export function recapSVG(recap, opts = {}) {
   out.push(`<defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.bg2}"/><stop offset="1" stop-color="${C.bg1}"/></linearGradient>
     <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.red}"/><stop offset="1" stop-color="${C.amber}"/></linearGradient>
-    <clipPath id="frame"><rect width="${W}" height="${H}" rx="28"/></clipPath>
+    <clipPath id="frame"><rect width="${W}" height="${H}" rx="${hero ? 0 : 28}"/></clipPath>
     ${rows.map((m, i) => `<clipPath id="av${i}"><rect x="56" y="${TOP + i * ROW + 14}" width="64" height="64" rx="14"/></clipPath>`).join("")}
   </defs>`);
   out.push(`<g clip-path="url(#frame)"><rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="6" fill="url(#acc)"/>`);
@@ -82,7 +89,9 @@ export function recapSVG(recap, opts = {}) {
     else out.push(`<rect x="56" y="${y + 14}" width="64" height="64" rx="14" fill="${C.line}"/>`);
     out.push(text(140, y + 44, cut(m.name, mvp ? 14 : 18), { size: 25, weight: 800 }));
     const sub = [m.agent, m.tierAfter ? tierFr(m.tierAfter) : ""].filter(Boolean).join(" · ");
-    out.push(text(140, y + 70, sub, { size: 16, fill: C.muted }));
+    // Changement de rang sur la session : une flèche à côté du rang.
+    const arrow = m.rank ? `<tspan font-weight="800" fill="${m.rank.up ? C.win : C.loss}">\u00A0${m.rank.up ? "▲" : "▼"}</tspan>` : "";
+    out.push(text(140, y + 70, sub, { size: 16, fill: C.muted }).replace("</text>", arrow + "</text>"));
     if (mvp) {
       out.push(`<rect x="370" y="${y + 24}" width="66" height="26" rx="13" fill="${C.amber}"/>`);
       out.push(text(403, y + 43, "MVP", { size: 14, weight: 800, anchor: "middle", fill: "#1a1200", ls: 1 }));
@@ -140,12 +149,28 @@ export async function fallbackFont(chars, fetchImpl = fetch) {
   } catch (e) { return null; }
 }
 
+/* SVG -> pixels RGBA { w, h, px } (couleurs prémultipliées par l'alpha), avec
+   les mêmes polices que la carte. Sert à composer l'animation. */
+export async function makeRaster({ wasm, fonts, resvg }) {
+  const R = await engine(wasm, resvg);
+  return (svg) => {
+    const im = new R.Resvg(svg, { font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" } }).render();
+    const out = { w: im.width, h: im.height, px: new Uint8Array(im.pixels) };
+    if (im.free) im.free();                                      // mémoire WebAssembly : à rendre à la main
+    return out;
+  };
+}
+
 /* SVG -> PNG. wasm : octets de index_bg.wasm ; fonts : tableaux d'octets TTF. */
 const READY = new WeakMap();   // un initWasm par moteur (le vrai, ou un faux en test)
-export async function renderPNG(svg, { wasm, fonts, resvg }) {
+async function engine(wasm, resvg) {
   const R = resvg || (await import("@resvg/resvg-wasm"));
   if (!READY.has(R)) READY.set(R, R.initWasm(wasm).catch((e) => { if (!/already/i.test(String(e))) throw e; }));
   await READY.get(R);
+  return R;
+}
+export async function renderPNG(svg, { wasm, fonts, resvg }) {
+  const R = await engine(wasm, resvg);
   const r = new R.Resvg(svg, {
     fitTo: { mode: "width", value: W },
     font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Inter" },

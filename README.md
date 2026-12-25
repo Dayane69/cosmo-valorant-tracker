@@ -169,6 +169,20 @@ pas déjà dans un récap de squad posté. Aperçu :
 `/.netlify/functions/discord-recap-preview?key=REFRESH_TOKEN&day=1` (dernière
 journée terminée) ou `&day=2026-10-19`.
 
+**RANK UP / RANK DOWN.** Quand un joueur finit la session (ou la journée) dans un
+autre palier qu'au début, la carte devient un **GIF animé** : les stats restent
+lisibles et immobiles, une bannière animée est ajoutée en haut. Montée : l'emblème
+de l'ancien rang se charge, explose, et le nouveau surgit. Descente : il se fissure
+et se brise, le nouveau tombe à sa place. À plusieurs, les joueurs passent l'un
+après l'autre, puis tous ensemble. Un aller-retour dans la session n'est pas
+annoncé, ni la remise à zéro d'un nouvel acte. Détection : `rankChange` dans
+`lib/recap-core.mjs` ; animation : `lib/rank-fx.mjs` ; encodeur (palette par scène,
+tramage fixe, zones modifiées seulement) : `lib/gif.mjs`. Si l'animation prend plus
+de 21 s ou dépasse 9,5 Mo (Discord refuse au-delà de 10), l'image fixe part à sa
+place. Aperçu d'une session passée :
+`discord-recap-preview?key=REFRESH_TOKEN&session=s1798037564730` (`&gif=0` pour
+l'image fixe).
+
 **Récap de la semaine.** Le lundi matin (après 6 h), une grande image
 (1200 px de large, ~4 500 de haut) pour la semaine du lundi 6 h au lundi
 suivant 6 h : chiffres clés (parties, temps de jeu, RR de la squad, paliers
