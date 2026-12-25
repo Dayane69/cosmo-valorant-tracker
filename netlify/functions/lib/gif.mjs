@@ -52,20 +52,20 @@ export function buildPalette(samples, max = 255, step = 1) {
 export function paletteLookup(pal) {
   const memo = new Int16Array(262144).fill(-1), n = pal.length;
   const R = Int32Array.from(pal, (p) => p[0]), G = Int32Array.from(pal, (p) => p[1]), B = Int32Array.from(pal, (p) => p[2]);
-  return (r, g, b) => {
-    const k = (r >> 2) << 12 | (g >> 2) << 6 | b >> 2;
-    let v = memo[k];
-    if (v >= 0) return v;
-    let best = Infinity; v = 0;
-    const cr = (r & 252) + 2, cg = (g & 252) + 2, cb = (b & 252) + 2;
+  const find = (k) => {                                         // k : 6 bits par canal
+    let best = Infinity, v = 0;
+    const cr = (k >> 12) * 4 + 2, cg = (k >> 6 & 63) * 4 + 2, cb = (k & 63) * 4 + 2;
     for (let i = 0; i < n; i++) {
       const dr = R[i] - cr, dg = G[i] - cg, db = B[i] - cb, d = dr * dr * 3 + dg * dg * 5 + db * db * 2;
       if (d < best) { best = d; v = i; }
     }
-    memo[k] = v;
-    return v;
+    return (memo[k] = v);
   };
+  return { memo, find };
 }
+
+// 6 bits de poids fort d'une valeur tramée (décalée de 64), bornée à 0-255.
+const SIX = Uint8Array.from({ length: 384 }, (_, i) => Math.max(0, Math.min(255, i - 64)) >> 2);
 
 // Matrice de Bayer 8x8, centrée sur 0 (de -0,5 à +0,5).
 const BAYER = (() => {
@@ -121,7 +121,46 @@ function lzw(out, idx, bits) {
   if (blk) { out.b[lenAt] = blk; out.u8(0); }                    // sinon l'octet 0 déjà écrit ferme le bloc
 }
 
-const TOL = Float32Array.from({ length: 256 }, (_, v) => 0.4 + v / 210);
+/* Les deux boucles chaudes, à part et avec des arguments simples : c'est ce qui
+   permet au moteur JavaScript de les compiler efficacement. */
+
+// Image entière : chaque pixel est écrit.
+function paint(cur, idx, w, h, x, y, W, S, flat, memo, find, bay) {
+  for (let j = 0, i = 0; j < h; j++) {
+    const row = ((y + j) & 7) << 3;
+    let s = ((y + j) * W + x) * 3;
+    for (let k = 0; k < w; k++, i++, s += 3) {
+      const p = cur[i], d = bay[row | ((x + k) & 7)], m = SIX[(p & 255) + d] << 12 | SIX[(p >> 8 & 255) + d] << 6 | SIX[(p >> 16 & 255) + d];   // octets R, G, B, A
+      let v = memo[m]; if (v < 0) v = find(m);
+      const c = v * 3;
+      idx[i] = v; S[s] = flat[c]; S[s + 1] = flat[c + 1]; S[s + 2] = flat[c + 2];
+    }
+  }
+}
+
+// Seulement ce qui change ; BOX reçoit le rectangle touché.
+const BOX = new Int32Array(4), EMPTY = new Int32Array(0);
+function diff(cur, same, has, idx, w, h, x, y, W, S, flat, lit, memo, find, bay, tol, T) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let j = 0, i = 0; j < h; j++) {
+    const row = ((y + j) & 7) << 3;
+    let s = ((y + j) * W + x) * 3;
+    for (let k = 0; k < w; k++, i++, s += 3) {
+      const p = cur[i];
+      if (has && same[i] === p) { idx[i] = T; continue; }
+      const d0 = bay[row | ((x + k) & 7)], m = SIX[(p & 255) + d0] << 12 | SIX[(p >> 8 & 255) + d0] << 6 | SIX[(p >> 16 & 255) + d0];
+      let v = memo[m]; if (v < 0) v = find(m);
+      const c = v * 3, r = flat[c], g = flat[c + 1], b = flat[c + 2];
+      const d = Math.abs(r - S[s]) + Math.abs(g - S[s + 1]) + Math.abs(b - S[s + 2]);
+      // Déjà (presque) à l'écran. Le seuil suit la luminosité : dans le noir, un
+      // petit écart se voit et laisserait des traces fantômes.
+      if (d === 0 || d <= tol * lit[v]) { idx[i] = T; continue; }
+      idx[i] = v; S[s] = r; S[s + 1] = g; S[s + 2] = b;
+      if (k < x0) x0 = k; if (k > x1) x1 = k; if (j < y0) y0 = j; if (j > y1) y1 = j;
+    }
+  }
+  BOX[0] = x0; BOX[1] = y0; BOX[2] = x1; BOX[3] = y1;
+}
 
 /* Écrit un GIF image par image. Garde en mémoire ce qui est affiché pour
    n'envoyer que les pixels qui changent vraiment. */
@@ -139,33 +178,15 @@ export class GifWriter {
      de seconde. scene : voir scene(). dither : amplitude du tramage (0 = aucun) ;
      tol : écart de couleur en dessous duquel un pixel n'est pas réécrit. */
   add(px, x, y, w, h, scene, cs, { dither = 10, full = false, tol = this.tol } = {}) {
-    const { pal, flat, look } = scene, T = pal.length, W = this.w, S = this.shown, n = w * h;
-    const cur = new Uint32Array(px.buffer, px.byteOffset, n), idx = new Uint8Array(n);
+    const { pal, flat, lit, look: { memo, find } } = scene, T = pal.length, W = this.w, S = this.shown, n = w * h;
+    const cur = new Int32Array(px.buffer, px.byteOffset, n), idx = new Uint8Array(n);
     // Même décor, mêmes réglages que l'image d'avant : un pixel source identique
     // donnerait le même résultat, inutile de le recalculer.
     const how = [x, y, w, h, dither, tol].join(), P = this.prev, same = !full && P && P.how === how && P.scene === scene ? P.px : null;
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    if (full) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
-    for (let j = 0, i = 0; j < h; j++) {
-      const row = ((y + j) & 7) << 3;
-      let s = ((y + j) * W + x) * 3;
-      for (let k = 0; k < w; k++, i++, s += 3) {
-        if (same !== null && same[i] === cur[i]) { idx[i] = T; continue; }
-        const q = i * 4, d0 = BAYER[row | ((x + k) & 7)] * dither;
-        let r = px[q] + d0, g = px[q + 1] + d0, b = px[q + 2] + d0;
-        r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
-        const v = look(r | 0, g | 0, b | 0), c = v * 3;
-        r = flat[c]; g = flat[c + 1]; b = flat[c + 2];
-        if (!full) {
-          const d = Math.abs(r - S[s]) + Math.abs(g - S[s + 1]) + Math.abs(b - S[s + 2]);
-          // Déjà (presque) à l'écran. Le seuil suit la luminosité : dans le noir, un
-          // petit écart se voit et laisserait des traces fantômes.
-          if (d === 0 || d <= tol * TOL[r > g ? (r > b ? r : b) : (g > b ? g : b)]) { idx[i] = T; continue; }
-        }
-        idx[i] = v; S[s] = r; S[s + 1] = g; S[s + 2] = b;
-        if (k < x0) x0 = k; if (k > x1) x1 = k; if (j < y0) y0 = j; if (j > y1) y1 = j;
-      }
-    }
+    const bay = Int32Array.from(BAYER, (v) => 64 + Math.floor(v * dither));
+    if (full) paint(cur, idx, w, h, x, y, W, S, flat, memo, find, bay);
+    else diff(cur, same || EMPTY, same !== null, idx, w, h, x, y, W, S, flat, lit, memo, find, bay, tol, T);
+    let [x0, y0, x1, y1] = full ? [0, 0, w - 1, h - 1] : BOX;
     this.prev = { how, scene, px: cur.slice() };
     if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }                        // rien n'a bougé : un pixel transparent, pour la durée
     const fw = x1 - x0 + 1, fh = y1 - y0 + 1;
@@ -185,5 +206,5 @@ export class GifWriter {
 /* Une « scène » : la palette commune à une suite d'images, tirée d'échantillons. */
 export function scene(samples, step = 3) {
   const pal = buildPalette(samples, 255, step);
-  return { pal, flat: Uint8Array.from(pal.flat()), look: paletteLookup(pal) };
+  return { pal, flat: Uint8Array.from(pal.flat()), lit: Float32Array.from(pal, (c) => 0.4 + Math.max(...c) / 210), look: paletteLookup(pal) };
 }

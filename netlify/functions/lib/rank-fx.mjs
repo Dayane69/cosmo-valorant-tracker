@@ -102,18 +102,21 @@ function polar() {
   for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) { const dx = x - CX, dy = y - CY; R[p] = Math.hypot(dx, dy); A[p] = Math.round((Math.atan2(dy, dx) / Math.PI + 1) * 512) & 1023; }
   for (let i = 0; i < 1024; i++) { const a = i / 512 * Math.PI; rays[i] = Math.pow(Math.max(0, Math.cos(a * 5)), 5) * 0.9 + Math.pow(Math.max(0, Math.cos(a * 7 + 1.3)), 9) * 0.7; }
   for (let r = 0; r < 1400; r++) { fall[r] = Math.pow(clamp(1 - r / 430), 1.3) * clamp((r - 60) / 90); halo[r] = Math.exp(-(r * r) / (2 * 150 * 150)); spot[r] = 0.94 * Math.exp(-(r * r) / (2 * 190 * 190)) + 0.10 * clamp(1 - r / 1100); }
-  return (POLAR = { R, A, rays, fall, halo, spot });
+  return (POLAR = { R, Ri: Uint16Array.from(R), A, rays, fall, halo, spot });
 }
 
 // Lumière ajoutée autour de l'emblème : halo + rayons tournants.
+const GL = { h: new Float32Array(1400), f: new Float32Array(1400) };
 function glow(buf, col, halo, ray, rot) {
-  const P = polar(), xm = Math.min(W, CX + 440), ro = Math.round(rot / (2 * Math.PI) * 1024) & 1023;
+  const P = polar(), xm = Math.min(W, CX + 440), ro = Math.round(rot / (2 * Math.PI) * 1024) & 1023, { Ri, A, rays } = P, { h, f } = GL;
+  for (let r = 0; r < 1400; r++) { h[r] = P.halo[r] * halo; f[r] = P.fall[r] * ray; }
+  const [cr, cg, cb] = col;
   for (let y = 0; y < H; y++) {
     let p = y * W, o = p * 4;
     for (let x = 0; x < xm; x++, p++, o += 4) {
-      const r = P.R[p] | 0, v = P.halo[r] * halo + (ray ? P.fall[r] * P.rays[(P.A[p] + ro) & 1023] * ray : 0);
+      const r = Ri[p], v = h[r] + f[r] * rays[(A[p] + ro) & 1023];
       if (v < 0.004) continue;
-      buf[o] += col[0] * v; buf[o + 1] += col[1] * v; buf[o + 2] += col[2] * v;       // Uint8Clamped : sature tout seul
+      buf[o] += cr * v; buf[o + 1] += cg * v; buf[o + 2] += cb * v;       // Uint8Clamped : sature tout seul
     }
   }
 }
@@ -133,7 +136,7 @@ function flash(buf, col, a) {
   if (a <= 0.01) return;
   const P = polar();
   for (let p = 0, o = 0; o < buf.length; p++, o += 4) {
-    const k = a * P.spot[P.R[p] | 0]; if (k < 0.01) continue;
+    const k = a * P.spot[P.Ri[p]]; if (k < 0.01) continue;
     buf[o] += (col[0] - buf[o]) * k; buf[o + 1] += (col[1] - buf[o + 1]) * k; buf[o + 2] += (col[2] - buf[o + 2]) * k;
   }
 }
@@ -259,7 +262,8 @@ function buildEvent(ev, raster, emblem) {
 /* Dessine la scène à l'instant t (secondes) dans buf. */
 export function drawEvent(E, t, buf) {
   const { up, col, ev } = E, hit = TIMING.hit, s = SIZE / EM;
-  put(buf, E.bg);
+  const still = E.calm && t >= TIMING.fast;                     // lumière figée : décor + lumière gardés d'une image à l'autre
+  put(buf, still && E.lit ? E.lit : E.bg);
   const u = t - hit;                                            // temps depuis l'impact
   // La lumière. calm : elle se fige une fois l'emblème posé (à plusieurs joueurs,
   // des rayons qui tournent sans fin pèseraient un tiers du fichier).
@@ -288,7 +292,8 @@ export function drawEvent(E, t, buf) {
   // Après l'impact.
   if (up) {
     const settle = Math.exp(-lu * 2.2);
-    glow(buf, col, 0.34 + 0.8 * settle + 0.03 * Math.sin(lu * 2.6), 0.42 * outCubic(seg(u, 0, 0.3)) + 0.5 * settle, spin + 0.5 * (1 - settle));
+    if (!still || !E.lit) glow(buf, col, 0.34 + 0.8 * settle + 0.03 * Math.sin(lu * 2.6), 0.42 * outCubic(seg(u, 0, 0.3)) + 0.5 * settle, spin + 0.5 * (1 - settle));
+    if (still && !E.lit) E.lit = buf.slice();
     ring(buf, col, 40 + 1150 * outCubic(seg(u, 0, 0.75)), 52 * (1 - seg(u, 0, 0.75)) + 5, 0.95 * (1 - seg(u, 0.1, 0.75)));
     ring(buf, [255, 255, 255], 20 + 640 * outCubic(seg(u, 0.07, 0.7)), 16, 0.6 * (1 - seg(u, 0.07, 0.6)));
     const pop = outBack(seg(u, 0, 0.36), 2.6);
@@ -301,7 +306,8 @@ export function drawEvent(E, t, buf) {
     }
   } else {
     const land = 0.42;                                          // le nouveau rang touche le sol
-    glow(buf, RED, 0.16 + 0.75 * Math.exp(-lu * 5) + 0.05 * Math.sin(lu * 3), 0, 0);
+    if (!still || !E.lit) glow(buf, RED, 0.16 + 0.75 * Math.exp(-lu * 5) + 0.05 * Math.sin(lu * 3), 0, 0);
+    if (still && !E.lit) E.lit = buf.slice();
     ring(buf, RED, 30 + 700 * outCubic(seg(u, 0, 0.6)), 26, 0.5 * (1 - seg(u, 0, 0.5)));
     if (u < 1.15) for (const h of E.sh.list) {
       const x = CX + sx + h.dx * s + h.vx * u, y = CY + sy + h.dy * s + h.vy * u + 760 * u * u;
