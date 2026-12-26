@@ -2,12 +2,12 @@
 // animation, et envoi (GIF, ou image fixe si l'animation n'aboutit pas).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GifWriter, scene } from "../netlify/functions/lib/gif.mjs";
-import { rankGIF, HERO, TIERS, tierFor } from "../netlify/functions/lib/rank-fx.mjs";
-import { tierSteps, rankChange, rankEvents, squadSessions, buildRecap } from "../netlify/functions/lib/recap-core.mjs";
-import { recapSVG, makeRaster, HERO_Y } from "../netlify/functions/lib/recap-card.mjs";
-import { runRecap, discordContent } from "../netlify/functions/lib/recap-run.mjs";
-import { readFont, readWasm } from "../netlify/functions/lib/recap-assets.mjs";
+import { GifWriter, scene } from "../server/lib/gif.mjs";
+import { rankGIF, HERO, TIERS, tierFor } from "../server/lib/rank-fx.mjs";
+import { tierSteps, rankChange, rankEvents, squadSessions, buildRecap } from "../server/lib/recap-core.mjs";
+import { recapSVG, makeRaster, HERO_Y } from "../server/lib/recap-card.mjs";
+import { runRecap, discordContent } from "../server/lib/recap-run.mjs";
+import { readFont, readWasm } from "../server/lib/recap-assets.mjs";
 
 /* ------------------------------------------------- Un petit décodeur GIF */
 function decode(b) {
@@ -152,7 +152,7 @@ function world(per, posted = []) {
     if (String(url).startsWith("https://discord")) { const f = init.body.get("files[0]"); sent.push({ name: f.name, type: f.type, head: Buffer.from(await f.arrayBuffer()).subarray(0, 6).toString("latin1") }); return { ok: true, status: 200 }; }
     return { ok: true, text: async () => "", json: async () => ({ data: [{ uuid: "u" }] }), arrayBuffer: async () => new Uint8Array([1]).buffer };
   };
-  const getStore = (n) => ({ get: async (k) => (data[n] && data[n][k]) || null, setJSON: async (k, v) => { data[n][k] = v; } });
+  const getStore = (n) => ({ get: async (k) => (data[n] && data[n][k]) || null, getMany: async (ks) => ks.map((k) => (data[n] && data[n][k]) || null), setJSON: async (k, v) => { data[n][k] = v; } });
   return { sent, data, go: (o) => runRecap({ getStore, fetchImpl, resvg, post: true, webhook: "https://discord.com/x", readFile: () => new Uint8Array(1), wasmBytes: new Uint8Array(1), now: Z("2026-11-20T23:59:00Z"), ...o }) };
 }
 test("envoi : un GIF s'il y a un changement de rang, une image sinon", async () => {

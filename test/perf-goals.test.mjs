@@ -1,19 +1,14 @@
 // Performance Score (patch 13.06) et objectifs d'acte.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
-import { extractPerf, mergePerf } from "../netlify/functions/lib/refresh-core.mjs";
-import { cleanGoal } from "../netlify/functions/goals.mjs";
+import { mergePerf } from "../server/lib/refresh-core.mjs";
+import { cleanGoal } from "../server/goals.mjs";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ctx = vm.createContext({ console, URL, URLSearchParams });
-vm.runInContext(readFileSync(join(root, "app.js"), "utf8") + `
-  globalThis.__p = { normalizeAny, attachPerf, sessionStats, perfVal, perfAgg, psGradeFr, perfHTML, scoreboardHTML, dashTable, dashRange,
-    goalPlan, goalLevers, goalPicks, tierFr, tierNumOf, actWindowOf, setMe: (n,t)=>{ STATE.name=n; STATE.tag=t; } };`, ctx);
-const P = ctx.__p;
+const P = core;
 const DAY = 86400000;
 
 // Joueur v4 avec le bloc « performance » tel que HenrikDev le renvoie (relevé réel).
@@ -30,21 +25,12 @@ const v4 = (id, perfMe, perfFoe, mvp) => ({ metadata: { match_id: id, started_at
 
 /* ---------- Performance Score */
 
-test("cron : la note de chaque partie est extraite de la réponse v4, jetée jusqu'ici", () => {
-  const out = extractPerf([v4("m1", perfBlock(119.2, "pass"), perfBlock(464.3, "distinction"), "foe"), v4("m2", null, null)], { name: "Yakuza", tag: "0" });
-  assert.equal(out.length, 1, "une partie sans note (d'avant le patch) n'est pas inventée");
-  assert.equal(out[0].id, "m1"); assert.equal(out[0].ps, 119.2); assert.equal(out[0].g, "pass");
-  assert.equal(out[0].r.defuses, "double_up"); assert.equal(out[0].r.damage, "double_down");
-  assert.equal(out[0].mvp, false, "le MVP était l'adversaire");
-  assert.equal(extractPerf([v4("m3", perfBlock(300, "merit"), null, "me")], { name: "yakuza", tag: "0" })[0].mvp, true);
-});
-
 test("cron : fusion des notes par partie, bornée", () => {
   const a = [{ id: "x", ts: 1, ps: 100 }], b = [{ id: "x", ts: 1, ps: 120 }, { id: "y", ts: 2, ps: 200 }];
   const m = mergePerf(a, b);
   assert.equal(m.length, 2);
   assert.equal(m.find((e) => e.id === "x").ps, 120, "la version fraîche gagne");
-  assert.equal(mergePerf([], Array.from({ length: 900 }, (_, i) => ({ id: "g" + i, ts: i, ps: 1 }))).length, 800);
+  assert.equal(mergePerf([], Array.from({ length: 4100 }, (_, i) => ({ id: "g" + i, ts: i, ps: 1 }))).length, 4000);
 });
 
 test("partie complète : la note, la mention, les axes et le MVP", () => {
@@ -52,13 +38,6 @@ test("partie complète : la note, la mention, les axes et le MVP", () => {
   assert.equal(M.me.ps, 119); assert.equal(M.me.psGrade, "pass"); assert.equal(M.me.psR.plants, "double_up");
   assert.equal(M.mvp, false);
   assert.equal(M.lines.find((l) => l.name === "sir3gold").mvp, true);
-});
-
-test("partie compacte : la note stockée par le cron se rattache, sans écraser une note déjà là", () => {
-  const ms = [{ id: "a", me: { ps: null } }, { id: "b", me: { ps: 250 } }, { id: "c", me: {} }];
-  P.attachPerf(ms, [{ id: "a", ps: 301.6, g: "merit", r: { damage: "up" }, mvp: true }, { id: "b", ps: 999 }]);
-  assert.equal(ms[0].me.ps, 302); assert.equal(ms[0].me.psGrade, "merit"); assert.equal(ms[0].mvp, true);
-  assert.equal(ms[1].me.ps, 250, "la note de la partie complète fait foi");
 });
 
 test("moyenne de note sur les SEULES parties notées — jamais un mélange note/ACS", () => {
@@ -69,24 +48,6 @@ test("moyenne de note sur les SEULES parties notées — jamais un mélange note
   assert.equal(P.perfAgg(P.sessionStats([g(null, 222)])).lab, "ACS", "sans note : l'ACS, et c'est écrit");
   assert.equal(P.perfVal({ ps: null, acs: 187 }).lab, "ACS");
   assert.equal(P.psGradeFr("distinction"), "Distinction");
-});
-
-test("scoreboard : la colonne devient « Perf. » dès que la partie a des notes", () => {
-  P.setMe("Yakuza", "0");
-  const withPS = P.scoreboardHTML(P.normalizeAny(v4("m1", perfBlock(119, "pass"), perfBlock(464, "distinction"), "foe"), { puuid: "me", name: "Yakuza", tag: "0" }));
-  assert.match(withPS.html, /<th[^>]*>Perf\.<\/th>/);
-  assert.match(withPS.html, /<b>464<\/b>/);
-  assert.match(withPS.html, /pn-mvp/, "le MVP est signalé");
-  const old = P.scoreboardHTML(P.normalizeAny(v4("m0", null, null), { puuid: "me", name: "Yakuza", tag: "0" }));
-  assert.match(old.html, /<th>ACS<\/th>/, "partie d'avant le patch : l'ACS, comme avant");
-});
-
-test("détail de la note : points forts et axes à travailler, comme l'écran de fin de partie", () => {
-  const l = { ps: 119, psGrade: "pass", psR: { damage: "double_down", plants: "double_up", trades: "neutral" } };
-  const h = P.perfHTML(l, { mvp: false });
-  assert.match(h, /119/); assert.match(h, /Correct/);
-  assert.match(h, /Points forts<\/b> : Plants/); assert.match(h, /À travailler<\/b> : Dégâts/);
-  assert.equal(P.perfHTML({ ps: null }, {}), "", "pas de note : pas de section");
 });
 
 /* ---------- Objectifs d'acte */

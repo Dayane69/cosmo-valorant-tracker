@@ -2,9 +2,9 @@
 // d'arrivée, changements de palier, trophées, carte, envoi le lundi matin.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { weekWindow, buildWeek, pickWeek, tierIdOfElo, tierNameOf, rrInTier } from "../netlify/functions/lib/weekly-core.mjs";
-import { weeklySVG, memberColors, PALETTE } from "../netlify/functions/lib/weekly-card.mjs";
-import { runRecap, discordContent } from "../netlify/functions/lib/recap-run.mjs";
+import { weekWindow, buildWeek, pickWeek, tierIdOfElo, tierNameOf, rrInTier } from "../server/lib/weekly-core.mjs";
+import { weeklySVG, memberColors, PALETTE } from "../server/lib/weekly-card.mjs";
+import { runRecap, discordContent } from "../server/lib/recap-run.mjs";
 
 const Z = (iso) => Date.parse(iso);
 const game = (id, iso, { team = "red", my = 13, opp = 8, k = 18, d = 14, agent = "fade", map = "Bind", score = 4500 } = {}) => ({
@@ -94,7 +94,7 @@ test("carte : sections, pseudos échappés, couleurs du Dashboard", () => {
   assert.ok(svg.includes("&lt;b&gt;&amp;x"));
   assert.ok(svg.includes(`stroke="${PALETTE[0]}"`), "la courbe de Gogemine a la couleur du 1er du roster");
   assert.match(svg, /Platine 2 · 87/);
-  assert.equal(memberColors(Array.from({ length: 9 }, (_, i) => ({ name: "m" + i, tag: "1" })))["m8#1"], "#8696a6", "9e joueur : gris neutre");
+  assert.equal(memberColors(Array.from({ length: 9 }, (_, i) => ({ name: "m" + i, tag: "1" })))["m8#1"], "#8295a8", "9e joueur : gris neutre");
 });
 
 test("discordContent : le message de la semaine", () => {
@@ -112,6 +112,7 @@ test("runRecap : le lundi matin, le récap de la semaine part, une seule fois", 
   const stores = {};
   const getStore = (name) => (stores[name] = stores[name] || { data: data[name] || {},
     async get(k) { return this.data[k] === undefined ? null : JSON.parse(JSON.stringify(this.data[k])); },
+    async getMany(ks) { return Promise.all(ks.map((k) => this.get(k))); },
     async setJSON(k, v) { this.data[k] = v; } });
   const sent = [];
   const fetchImpl = async (url, init) => {

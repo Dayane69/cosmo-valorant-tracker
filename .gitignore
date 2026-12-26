@@ -1,23 +1,19 @@
-# Dependencies
 node_modules/
+dist/
+.vercel/
 
-# Netlify
-.netlify/
+# Données locales
+.data/
 
-# Environment / secrets (la clé HenrikDev ne doit JAMAIS être commit)
+# Secrets (la clé HenrikDev ne doit JAMAIS être commit)
 .env
 .env.*
+!.env.example
 *.local
 
-# Logs
 *.log
-npm-debug.log*
-
-# OS / éditeurs
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-
-# Archive déployable générée
 *.zip

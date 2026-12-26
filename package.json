@@ -1,24 +1,30 @@
 {
-  "name": "cosmo-valorant-tracker",
-  "version": "1.0.0",
-  "description": "Tracker Valorant personnalisé pour la squad COSMO (HenrikDev + Netlify).",
+  "name": "cosmo-tracker",
+  "version": "2.0.0",
+  "description": "Tracker Valorant de la squad COSMO.",
   "type": "module",
-  "scripts": {
-    "test": "node --test",
-    "check": "node --check app.js && node --check sw.js && node --check netlify/functions/valo.mjs && node --check netlify/functions/refresh-matches.mjs && node --check netlify/functions/refresh-now.mjs && node --check netlify/functions/save-history.mjs && node --check netlify/functions/historique.mjs && node --check netlify/functions/roster.mjs && node --check netlify/functions/lib/refresh-core.mjs && node --check netlify/functions/lib/roster-source.mjs && node --check netlify/functions/comps.mjs && node --check netlify/functions/lib/comps-core.mjs && node --check netlify/functions/goals.mjs && node --check netlify/functions/discord-recap.mjs && node --check netlify/functions/discord-recap-preview.mjs && node --check netlify/functions/lib/recap-core.mjs && node --check netlify/functions/lib/recap-card.mjs && node --check netlify/functions/lib/recap-run.mjs && node --check netlify/functions/lib/recap-assets.mjs && node --check netlify/functions/lib/weekly-core.mjs && node --check netlify/functions/lib/weekly-card.mjs && node --check netlify/functions/lib/gif.mjs && node --check netlify/functions/lib/rank-fx.mjs"
+  "private": true,
+  "engines": {
+    "node": ">=22"
   },
-  "keywords": [
-    "valorant",
-    "tracker",
-    "henrikdev",
-    "netlify"
-  ],
-  "license": "ISC",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test 'test/*.test.mjs'"
+  },
   "dependencies": {
-    "@netlify/blobs": "^8.2.0",
-    "@resvg/resvg-wasm": "^2.6.2"
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/saira": "^6.0.0",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@vercel/functions": "^4.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "jsdom": "^29.1.1"
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
   }
 }

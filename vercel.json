@@ -1,0 +1,52 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "regions": [
+    "cdg1"
+  ],
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 120,
+      "includeFiles": "{server/assets/**,node_modules/@resvg/resvg-wasm/index_bg.wasm}"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/tick",
+      "schedule": "0 4 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/riot.txt",
+      "headers": [
+        {
+          "key": "cache-control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "//riot.txt",
+      "destination": "/riot.txt"
+    },
+    {
+      "source": "/joueur/:id*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/outils",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/outils/:outil*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reglages",
+      "destination": "/index.html"
+    }
+  ]
+}

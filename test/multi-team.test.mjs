@@ -8,17 +8,12 @@
 // mode au moment d'écrire ces tests.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ctx = vm.createContext({ console, URL, URLSearchParams });
-vm.runInContext(readFileSync(join(root, "app.js"), "utf8") + `
-  globalThis.__x = { multiTeamOf, normMatch, matchFacts, scoreboardHTML, slimMatch, rehydrateMatch,
-    resultWord, scoreText, setMe: (n, t) => { STATE.name = n; STATE.tag = t; } };`, ctx);
-const X = ctx.__x;
+const X = core;
 
 const ME = { puuid: "A", name: "A", tag: "0" };
 const st = { kills: 3, deaths: 2, assists: 1, score: 900, headshots: 3, bodyshots: 6, legshots: 1,
@@ -98,26 +93,6 @@ test("détail des rounds : on lit MON duel, pas le premier kill du lobby", () =>
   // Le fil du round ne mélange pas les duels des autres au mien.
   assert.equal(f.timeline[0].kills.length, 3);
   assert.ok(f.timeline[0].kills.every(k => k.killerAlly || k.victimAlly));
-});
-
-test("scoreboard : un bloc par équipe, la mienne d'abord, la gagnante ensuite", () => {
-  X.setMe("A", "0");
-  const M = X.normMatch(gauntlet(), ME);
-  const { html } = X.scoreboardHTML(M);
-  const labels = [...html.matchAll(/class="teamlabel[^"]*">([^<]+)</g)].map(m => m[1]);
-  assert.equal(labels.length, 8, "huit équipes, huit blocs");
-  assert.match(labels[0], /^Ta team — 5–3 en rounds$/);
-  assert.match(labels[1], /vainqueur/, "la gagnante juste après la mienne");
-  assert.match(labels[1], /7–1/);
-  assert.equal(html.includes("Adverse"), false, "« l'adverse » n'existe plus à huit équipes");
-});
-
-test("cache : le nombre d'équipes survit à l'instantané, et rien n'est ajouté aux parties classiques", () => {
-  const M = X.normMatch(gauntlet(), ME, { facts: false });
-  const back = X.rehydrateMatch(JSON.parse(JSON.stringify(X.slimMatch(M))));
-  assert.equal(back.multi.count, 8);
-  const c = X.slimMatch(X.normMatch(classic(), ME, { facts: false }));
-  assert.equal("multi" in c, false, "pas un octet de plus pour les parties classiques");
 });
 
 test("partie classique : strictement inchangée", () => {

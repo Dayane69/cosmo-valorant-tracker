@@ -2,24 +2,13 @@
 // de session, et pour rien d'autre.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
-import { cleanAlias, cleanRoster } from "../netlify/functions/roster.mjs";
+import { cleanAlias, cleanRoster } from "../server/roster.mjs";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-function load() {
-  const ctx = vm.createContext({ console, URL, URLSearchParams, setTimeout, clearTimeout });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += `\nglobalThis.__x = { sessionRoster, indexSquadFromFullMatches, sessionComposition,
-    sessionSquadReport, memberKey, sessionAlerts, mateMatch, feedSquadHist,
-    getHist: () => SQUAD_HIST,
-    setPeople: (r, g) => { ROSTER = r; GUESTS = g; PUUID_MEMBER = {}; SQUAD_HIST = null; } };`;
-  vm.runInContext(code, ctx);
-  return ctx.__x;
-}
-const X = load();
+const X = core;
 
 const MEMBERS = [
   { name: "Yakuza", tag: "2826", color: "#9aa7b2" },
@@ -106,26 +95,6 @@ test("les invités ne déclenchent PAS d'alerte sur l'accueil", () => {
   const a = X.sessionAlerts([{ member: MEMBERS[0], matches: ms }], { now: new Date(2026, 7, 26, 12, 0).getTime() });
   assert.equal(a.length, 1);
   assert.equal(a[0].member.name, "Yakuza", "seuls les membres de la squad sont annoncés");
-});
-
-test("les parties fraîches alimentent le bandeau sans attendre le cron", () => {
-  X.setPeople(MEMBERS, GUESTS);
-  const key = X.memberKey(MEMBERS[0]);
-  // Ce que le blob contient déjà (ancien), et ce qu'on vient de récupérer.
-  X.feedSquadHist(key, [match({ id: "vieux", score100: 50 })]);
-  X.feedSquadHist(key, [match({ id: "frais", score100: 80 })]);
-  const ids = X.getHist()[key].map(m => m.id).sort();
-  assert.equal(ids.join(","), "frais,vieux", "les deux sont conservés");
-});
-
-test("une partie présente des deux côtés : la version fraîche l'emporte", () => {
-  X.setPeople(MEMBERS, GUESTS);
-  const key = X.memberKey(MEMBERS[0]);
-  X.feedSquadHist(key, [match({ id: "m1", score100: 50 })]);      // version stockée
-  X.feedSquadHist(key, [match({ id: "m1", score100: 88 })]);      // version fraîche
-  const hist = X.getHist()[key];
-  assert.equal(hist.length, 1, "pas de doublon");
-  assert.equal(hist[0].me.score100, 88, "c'est la fraîche qui reste");
 });
 
 /* ------------------------------------------------- assainissement serveur */

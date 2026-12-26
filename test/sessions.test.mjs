@@ -3,27 +3,13 @@
 // composition solo/duo/trio et rapport commun.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-function load() {
-  const ctx = vm.createContext({ console, URL, URLSearchParams });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += `\nglobalThis.__x = { buildSessions, sessionStats, sessionFacts, sessionBaseline,
-    sessionTrend, sessionComposition, sessionVerdict, analyzeSession, sessionSquadReport,
-    bestWorst, matchDuration, durMs, memberKey, BASELINE_MIN, isRanked, rankedOnly, normStored,
-    addSquadEntry, indexSquadFromFullMatches, mateMatch,
-    sessionRecords, bestStreak, parseShareTarget, findSessionAt, RECORD_MIN_GAMES,
-    setRoster: r => { ROSTER = r; }, setPuuidMap: p => { PUUID_MEMBER = p; },
-    getPuuidMap: () => JSON.stringify(PUUID_MEMBER) };`;
-  vm.runInContext(code, ctx);
-  return ctx.__x;
-}
-const X = load();
+const X = core;
 
 const H = 3600000, MIN = 60000;
 // Une partie normalisée minimale : ce dont le moteur de session a besoin.

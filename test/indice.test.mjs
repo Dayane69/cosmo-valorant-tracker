@@ -2,22 +2,14 @@
 // écourtées (forfait), et cohérence du détail affiché dans la modale.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // app.js sans DOM : on n'utilise que les fonctions de calcul.
-function loadIndex() {
-  const ctx = vm.createContext({ console });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += "\nglobalThis.__x = { perfDetail, perfParts, perfScore, applyScores, rawLine, tierOf, IDX_W, IDX_W_KAST, kastByPuuid, normMatch, normStored, curveScore, SCORE_GAMMA, TIERS_DEF, modeName, modeKey };";
-  vm.runInContext(code, ctx);
-  return ctx.__x;
-}
-const X = loadIndex();
+const X = core;
 
 // Ligne de stats : rounds complets par défaut.
 const line = (o) => Object.assign(

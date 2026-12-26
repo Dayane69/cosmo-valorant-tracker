@@ -1,0 +1,140 @@
+{
+ "region": "eu",
+ "members": [
+  {
+   "name": "Yakuza",
+   "tag": "2826",
+   "agent": "Y Que Fue",
+   "role": "Lurker Fou",
+   "color": "#9aa7b2",
+   "mono": "Y ",
+   "uuid": "117ed9e3-49f3-6512-3ccf-0cada7e3823b",
+   "customImg": "https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3YTRqbGZ4anF2em40YTF4M2czZHllMjVodmpqMXhheG01aW11NHdvMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/fpIEH1tnh5EJyLduuJ/giphy.gif",
+   "alias": [
+    "Arsh26#2826"
+   ]
+  },
+  {
+   "name": "SevenDayy",
+   "tag": "6340",
+   "agent": "Yelunaal",
+   "role": "No miks",
+   "color": "#e07b2c",
+   "mono": "Ye",
+   "uuid": "9f0d8ba9-4140-b941-57d3-a7ad57c6b417",
+   "customImg": "https://media3.giphy.com/media/v1.Y2lkPTZjMDliOTUycHh4dWFkMXVjeDNsaDEyN254c2YwNTNuYWowZmM4dHU0c2g5N3l6ZyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/DctTRRQJTwOU4QvOB1/giphy.gif"
+  },
+  {
+   "name": "Gogemine",
+   "tag": "0202",
+   "agent": "Riot",
+   "role": "vous avez créé un monstre",
+   "color": "#c8623a",
+   "mono": "Ri",
+   "uuid": "5f8d3a7f-467b-97f3-062c-13acf203c006",
+   "customImg": "https://media4.giphy.com/media/v1.Y2lkPTZjMDliOTUyYjdpMGM5eHJkNmc3eHExeDdhMHN3OGs5am1hbzYxaHpuaXdmcTMxOCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/lWinKsfTai2Bi/giphy.gif"
+  },
+  {
+   "name": "kingsto",
+   "tag": "0000",
+   "agent": "Jett",
+   "role": "Duelliste",
+   "color": "#74e0dd",
+   "mono": "Je",
+   "uuid": "add6443a-41bd-e414-f6ad-e58d267f4e95",
+   "customImg": "https://media1.giphy.com/media/v1.Y2lkPTZjMDliOTUya2U0bDlmcmoyaWw2NzYzNGV2dHJpNWwzcm5idjZ1NjdxcjZuN283NCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/pNn4hlkovWAHfpLRRD/giphy.gif"
+  },
+  {
+   "name": "joker",
+   "tag": "prft9",
+   "agent": "aura farmer",
+   "role": "cold",
+   "color": "#e3b341",
+   "mono": "au",
+   "uuid": "22697a3d-45bf-8dd7-4fec-84a9e28c69d7",
+   "customImg": "https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdW1kdWZxcDJ6M294dmU2MWJ1cnV0dDVsNmQ2OG5lZWF0cG80ZnVvayZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/kn8JiOi66qJgs/giphy.gif"
+  },
+  {
+   "name": "stxwyy7",
+   "tag": "zoo",
+   "agent": "Rayan",
+   "role": "Porté disparu",
+   "color": "#ff1d8d",
+   "mono": "Ra",
+   "customImg": "https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3dzVjdTRzdnYybW5rdTcxY3UwZm5jdmk1YWRibWNmYmQ0YmJvOWZtMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/QI2l2iaoO6RIKctvqJ/giphy.gif"
+  },
+  {
+   "name": "DN4影",
+   "tag": "404",
+   "agent": "Surexcite",
+   "role": "Bientot il mue In Sha Allah",
+   "color": "#ff0000",
+   "mono": "Su",
+   "customImg": "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExOGI3Y3kwaXk5d3djbGY3ZXhxMWk3YWZ6ajBvMTF6MW4zd2QyOHpucSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/hTZcU31HEfEdB54OR1/giphy.gif"
+  },
+  {
+   "name": "ZaZu69",
+   "tag": "EUW",
+   "agent": "Reyna",
+   "role": "Duelliste",
+   "color": "#ff1d8d",
+   "mono": "Re",
+   "customImg": "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExMWk3eXJneDVvaGExMTZ3b2ZhZmlmNjQ3MWc3aXE5ejByOHA2bXJveSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/WqNmbi4La3IJg9PhcR/giphy.gif"
+  },
+  {
+   "name": "Priska",
+   "tag": "2703",
+   "agent": "Fade",
+   "role": "Initiateur",
+   "color": "#808080",
+   "mono": "Fa",
+   "customImg": "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExejJwYjNhYjUwZDI3c2JiNHVmb2k4MXY3OWdoYW44YmJhOG1tdDRmdCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/JcfHQwkzKbTkyecrAW/giphy.gif"
+  },
+  {
+   "name": "vas",
+   "tag": "0705",
+   "agent": "Neuer",
+   "role": "Goal volant",
+   "color": "#808080",
+   "mono": "Ne",
+   "customImg": "https://media2.giphy.com/media/v1.Y2lkPTZjMDliOTUyeHY1dmViMWRsdHQyN2tsd2VmaGZ0MGRsZWV2OGdmYzVyYjRhY2hwdyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/z814KHJuoNck0/giphy.gif"
+  }
+ ],
+ "guests": [
+  {
+   "name": "MRZ",
+   "tag": "261",
+   "color": "#8696a6"
+  },
+  {
+   "name": "abd",
+   "tag": "wesh",
+   "color": "#8696a6"
+  },
+  {
+   "name": "koko",
+   "tag": "jetti",
+   "color": "#c678dd",
+   "was": {
+    "agent": "Koko",
+    "role": "Invité",
+    "customImg": "https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExYTBweHIzZ2VrZGF0aTQzMTEweW9lNGh3b21xdDRrN3Q0aDJkdmxkdyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/sV55EUuzbVoAyxzWud/giphy.gif"
+   }
+  },
+  {
+   "name": "Giorno77",
+   "tag": "5800",
+   "color": "#ff8c00",
+   "was": {
+    "agent": "Son Goku",
+    "role": "Saiyan",
+    "customImg": "https://media3.giphy.com/media/v1.Y2lkPTc5MGI3NjExdDA1cjBwcHBrZmt2OGRjMDBvNGoyeTBpbXc1Zjk2d3c1cDc5dmZwMCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/BODTGPaN9Pw9mt5J1L/giphy.gif"
+   }
+  },
+  {
+   "name": "alwayscrying67",
+   "tag": "92i",
+   "color": "#ff8c00"
+  }
+ ]
+}

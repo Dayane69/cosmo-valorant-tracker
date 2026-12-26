@@ -2,9 +2,9 @@
 // DN4 chacun de leur côté), aucun récap de squad ne partait.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dayWindow, pickDay, squadSessions, buildRecap, tzOffsetMs } from "../netlify/functions/lib/recap-core.mjs";
-import { recapSVG } from "../netlify/functions/lib/recap-card.mjs";
-import { runRecap, discordContent } from "../netlify/functions/lib/recap-run.mjs";
+import { dayWindow, pickDay, squadSessions, buildRecap, tzOffsetMs } from "../server/lib/recap-core.mjs";
+import { recapSVG } from "../server/lib/recap-card.mjs";
+import { runRecap, discordContent } from "../server/lib/recap-run.mjs";
 
 const Z = (iso) => Date.parse(iso);
 const game = (id, iso, { team = "red", my = 13, opp = 8, mode = "Competitive" } = {}) => ({
@@ -82,6 +82,7 @@ test("runRecap : le bilan du jour part quand il n'y a pas de session de squad, e
   const stores = {};
   const getStore = (name) => (stores[name] = stores[name] || { data: data[name] || {},
     async get(k) { return this.data[k] === undefined ? null : JSON.parse(JSON.stringify(this.data[k])); },
+    async getMany(ks) { return Promise.all(ks.map((k) => this.get(k))); },
     async setJSON(k, v) { this.data[k] = v; } });
   const sent = [];
   const fetchImpl = async (url, init) => {

@@ -3,11 +3,10 @@
 // vérifiables de tête — on teste les RÈGLES, pas un jeu de données réel.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
-import { projectMatch, mergeComps, missingIDs, runCompsBackfill } from "../netlify/functions/lib/comps-core.mjs";
+import { projectMatch, mergeComps } from "../server/lib/comps-core.mjs";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -98,17 +97,6 @@ test("mergeComps dédoublonne et garde la version déjà stockée", () => {
   assert.equal(out[0].id, "y", "trié du plus récent au plus ancien");
 });
 
-test("missingIDs ne renvoie que l'inconnu, récent d'abord, et borné", () => {
-  const stored = [
-    { meta: { id: "a", started_at: "2026-08-01T00:00:00Z", region: "eu" } },
-    { meta: { id: "b", started_at: "2026-08-03T00:00:00Z", region: "eu" } },
-    { meta: { id: "c", started_at: "2026-08-02T00:00:00Z", region: "eu" } },
-    { meta: { id: "b", started_at: "2026-08-03T00:00:00Z" } },      // doublon entre membres
-  ];
-  const out = missingIDs(stored, [{ id: "a" }], 0);
-  assert.equal(out.map((x) => x.id).join(","), "b,c");
-  assert.equal(missingIDs(stored, [], 1).length, 1, "la limite borne le travail du cron");
-});
 
 /* --------------------------------------------------- backfill (cron) */
 
@@ -118,58 +106,13 @@ function fakeStore(initial) {
 }
 const silent = { log() {}, error() {} };
 
-test("le backfill écrit les nouvelles parties dans le blob", async () => {
-  const { store, read } = fakeStore(null);
-  const res = await runCompsBackfill({
-    getStore: () => store, apiKey: "k", sleep: async () => {}, log: silent,
-    storedMatches: [{ meta: { id: "m1", started_at: "2026-08-31T11:00:00Z", region: "eu" } }],
-    fetchImpl: async () => ({ ok: true, json: async () => v4() }),
-  });
-  assert.equal(res.added, 1);
-  assert.equal(read().comps.length, 1);
-  assert.equal(read().v, 1);
-});
 
-test("le backfill respecte son budget de temps", async () => {
-  const { store } = fakeStore(null);
-  let clock = 0;
-  let calls = 0;
-  const stored = Array.from({ length: 50 }, (_, i) => ({ meta: { id: "m" + i, started_at: "2026-08-31T11:00:00Z" } }));
-  await runCompsBackfill({
-    getStore: () => store, apiKey: "k", sleep: async () => {}, log: silent, storedMatches: stored,
-    limit: 50, budgetMs: 100, now: () => (clock += 30),
-    fetchImpl: async () => { calls++; return { ok: true, json: async () => v4({ id: "m" + calls }) }; },
-  });
-  assert.ok(calls < 10, `s'arrête vite (${calls} appels)`);
-});
 
-test("un 429 stoppe le backfill au lieu de s'acharner", async () => {
-  const { store } = fakeStore(null);
-  let calls = 0;
-  await runCompsBackfill({
-    getStore: () => store, apiKey: "k", sleep: async () => {}, log: silent,
-    storedMatches: Array.from({ length: 10 }, (_, i) => ({ meta: { id: "m" + i } })),
-    fetchImpl: async () => { calls++; return { ok: false, status: 429 }; },
-  });
-  assert.equal(calls, 1);
-});
 
-test("sans clé API, le backfill refuse de partir", async () => {
-  await assert.rejects(() => runCompsBackfill({ getStore: () => fakeStore(null).store, storedMatches: [] }));
-});
 
 /* ------------------------------------------------- agrégation (front) */
 
-function loadFront() {
-  const ctx = vm.createContext({ console, URL, URLSearchParams, setTimeout, clearTimeout });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += `\nglobalThis.__c = { wilsonLower, roleOf, roleSig, roleSigLabel, compRows, tally,
-    agentPairs, agentTrios, mapReport, compMaps, COMPO_MIN,
-    setAgents: l => { AGENT_LIST = l; } };`;
-  vm.runInContext(code, ctx);
-  return ctx.__c;
-}
-const C = loadFront();
+const C = core;
 C.setAgents([
   { name: "Jett", role: "Duelliste" }, { name: "Raze", role: "Duelliste" }, { name: "Reyna", role: "Duelliste" },
   { name: "Sova", role: "Initiateur" }, { name: "Fade", role: "Initiateur" },

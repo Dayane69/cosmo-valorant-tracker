@@ -1,20 +1,12 @@
 // Normalisation des parties de la squad (détail par round optionnel, membres non rafraîchis).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-function load() {
-  const ctx = vm.createContext({ console, URL, URLSearchParams });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += "\nglobalThis.__x = { normMatch, normalizeAny, squadStale };";
-  vm.runInContext(code, ctx);
-  return ctx.__x;
-}
-const X = load();
+const X = core;
 
 // Les duos du Classement (winrate seul) ont rejoint ceux du Dashboard
 // (winrate + RR) : leurs tests sont dans dashboard.test.mjs.
@@ -52,8 +44,3 @@ test("…et peut être désactivé pour les écrans qui ne s'en servent pas", ()
   assert.equal(M2.result, "w");
 });
 
-test("squadStale compte les membres non rafraîchis", () => {
-  assert.equal(X.squadStale([{ freshFailed: true }, { freshFailed: false }, { freshFailed: true }]), 2);
-  assert.equal(X.squadStale([]), 0);
-  assert.equal(X.squadStale(null), 0);
-});

@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normCompact, squadSessions, pickSession, buildRecap, playedTogether, RECAP } from "../netlify/functions/lib/recap-core.mjs";
-import { recapSVG, missingChars, renderPNG, xml, tierFr } from "../netlify/functions/lib/recap-card.mjs";
-import { runRecap, discordContent, shareURL } from "../netlify/functions/lib/recap-run.mjs";
-import { readFont, readWasm } from "../netlify/functions/lib/recap-assets.mjs";
+import { normCompact, squadSessions, pickSession, buildRecap, playedTogether, RECAP } from "../server/lib/recap-core.mjs";
+import { recapSVG, missingChars, renderPNG, xml, tierFr } from "../server/lib/recap-card.mjs";
+import { runRecap, discordContent, shareURL } from "../server/lib/recap-run.mjs";
+import { readFont, readWasm } from "../server/lib/recap-assets.mjs";
 
 const MIN = 60000, T0 = Date.parse("2026-10-17T19:00:00Z");
 const A = { name: "Yaku", tag: "ZA", color: "#ff4655" };
@@ -131,6 +131,7 @@ function fakeStores(data) {
     async get(k, o) { this.gets.push({ k, o }); if (this.failGet) throw new Error("blobs indisponible");
       if (this.noStrong && o && o.consistency === "strong") throw new Error("uncachedEdgeURL manquant");
       return this.data[k] === undefined ? null : JSON.parse(JSON.stringify(this.data[k])); },
+    async getMany(ks) { return Promise.all(ks.map((k) => this.get(k))); },
     async setJSON(k, v) { this.data[k] = v; },
   });
   return { getStore, stores };
@@ -212,26 +213,8 @@ test("discordContent / shareURL", () => {
 
 test("le PNG de la fonction ne dépend pas du rendu factice", () => {
   // Garde-fou : la police versionnée est bien un TTF (signature 0x00010000).
-  const f = readFileSync(new URL("../netlify/functions/assets/fonts/Inter-800.ttf", import.meta.url));
+  const f = readFileSync(new URL("../server/assets/fonts/Inter-800.ttf", import.meta.url));
   assert.equal(f.readUInt32BE(0), 0x00010000);
-});
-
-test("netlify.toml : le moteur .wasm est embarqué dans les deux fonctions du récap", () => {
-  // Sans cette ligne, la fonction répondait « moteur de rendu introuvable » en
-  // production : external_node_modules n'embarque que le JS du paquet.
-  const toml = readFileSync(new URL("../netlify.toml", import.meta.url), "utf8");
-  for (const fn of ["discord-recap", "discord-recap-preview"]) {
-    const block = toml.split(`[functions."${fn}"]`)[1].split("\n[")[0];
-    assert.match(block, /included_files = \[[^\]]*"node_modules\/@resvg\/resvg-wasm\/index_bg\.wasm"/, fn);
-    assert.match(block, /"netlify\/functions\/assets\/\*\*"/, fn + " : les polices");
-  }
-});
-
-test("runRecap : la liste des sessions postées est relue en lecture forte", async () => {
-  const S = fakeStores(world());
-  await run(S);
-  const g = S.stores["cosmo-discord"].gets.find((x) => x.k === "posted");
-  assert.equal(g.o.consistency, "strong", "sinon une copie vieille d'une minute laisse reposter la même session");
 });
 
 test("runRecap : mémoire illisible = rien n'est posté (pas de spam toutes les heures)", async () => {
@@ -240,13 +223,6 @@ test("runRecap : mémoire illisible = rien n'est posté (pas de spam toutes les 
   const { r, calls } = await run(S);
   assert.match(r.status, /illisible/);
   assert.equal(calls.filter((c) => c.url.startsWith("https://discord")).length, 0);
-});
-
-test("runRecap : sans lecture forte possible, lecture normale (les récaps continuent)", async () => {
-  const S = fakeStores(world());
-  S.getStore("cosmo-discord").noStrong = true;
-  assert.equal((await run(S)).r.status, "posté");
-  assert.equal((await run(S)).r.status, "rien à poster");
 });
 
 test("le récap compte tout : les parties solo des présents autour de la session (cas réel du lundi 19)", () => {

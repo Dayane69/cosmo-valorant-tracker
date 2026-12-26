@@ -3,18 +3,14 @@
 // soit +26, alors que ses parties annonçaient +13, −14, +13 = +12.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
-import { rrBonuses, squadSessions, buildRecap } from "../netlify/functions/lib/recap-core.mjs";
-import { recapSVG } from "../netlify/functions/lib/recap-card.mjs";
+import { rrBonuses, squadSessions, buildRecap } from "../server/lib/recap-core.mjs";
+import { recapSVG } from "../server/lib/recap-card.mjs";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ctx = vm.createContext({ console, URL, URLSearchParams });
-vm.runInContext(readFileSync(join(root, "app.js"), "utf8")
-  + "\nglobalThis.__x = { rrBonus, rrGain, rrIndexFromSeries, sessionStats, rrChip };", ctx);
-const X = ctx.__x;
+const X = core;
 
 const P2 = { id: 16, name: "Platinum 2" }, P3 = { id: 17, name: "Platinum 3" };
 // La vraie série (blob cosmo-rr), dans l'ordre.
@@ -50,15 +46,6 @@ test("site : un écart sans raison (palier inchangé, pas de défaite à 0) n'es
   assert.equal(X.rrBonus(prev, e), 0);
   // Écart énorme : on ne croit pas à un bonus.
   assert.equal(X.rrBonus({ elo: 1300, tier: P2 }, { elo: 1420, rr: 20, change: 20, tier: P3 }), 0);
-});
-
-test("site : la pastille orange accompagne le ±RR de la partie", () => {
-  const idx = X.rrIndexFromSeries(SERIES);
-  const html = X.rrChip(idx["9302756e"]);
-  assert.match(html, /mrr-delta up">\+13</, "le ±RR de la partie reste celui du jeu");
-  assert.match(html, /class="rr-bonus" title="\+10 RR de bonus en montant de palier">\+10</);
-  assert.match(X.rrChip(idx["79ff16bf"]), /title="\+4 RR rendus par la protection de rang">\+4</);
-  assert.doesNotMatch(X.rrChip(idx["5ff4b78c"]), /rr-bonus/);
 });
 
 test("récap Discord : même calcul côté serveur", () => {

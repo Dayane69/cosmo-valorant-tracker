@@ -6,12 +6,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ctx = vm.createContext({ console });
-vm.runInContext(readFileSync(join(root, "app.js"), "utf8") +
-  "\nglobalThis.__x = { matchFacts, normMatch };", ctx);
-const X = ctx.__x;
+const X = core;
 
 // Joueur : 2 par équipe pour garder les scénarios lisibles.
 const P = (puuid, team, name = puuid) => ({ puuid, name, tag: "0", team_id: team,
@@ -261,14 +259,7 @@ test("utilitaire : casts de compétences, quelles que soient les clés de l'API"
 
 // Contexte séparé : il faut pouvoir poser les tables de paliers (valorant-api)
 // comme si elles avaient été chargées, ou comme si elles ne l'avaient pas été.
-const T = (() => {
-  const c = vm.createContext({ console });
-  vm.runInContext(readFileSync(join(root, "app.js"), "utf8") + `
-    globalThis.__r = { rawLine, tierIconFor, tierBadge, matchFacts, scoreboardHTML,
-      setTiers: (byName, byNum) => { TIERS = byName; TIER_BY_NUM = byNum; },
-      setMe: (n, t) => { STATE.name = n; STATE.tag = t; } };`, c);
-  return c.__r;
-})();
+const T = { ...core, setTiers: (byName, byNum) => core.setMeta({ tiers: { ...byNum, ...Object.fromEntries(Object.entries(byName).map(([name, icon], i) => [900 + i, { name, icon }])) } }) };
 // Numérotation actuelle (depuis E5) : 21 = Ascendant 1. Avant E5, 21 = Immortel 1.
 const BY_NAME = { "gold 3": "gold3.png", "ascendant 1": "asc1.png", "immortal 1": "imm1.png" };
 const BY_NUM = { 14: { name: "GOLD 3", icon: "gold3.png" }, 21: { name: "ASCENDANT 1", icon: "asc1.png" } };
@@ -301,48 +292,4 @@ test("rang : un non-classé n'affiche jamais une icône, mais garde sa place", (
   assert.equal(T.tierIconFor(0, "Unrated"), "");
   assert.equal(T.tierIconFor(0, ""), "");
   assert.equal(T.tierIconFor(null, ""), "");
-  const b = T.tierBadge(0, "Unrated");
-  assert.doesNotMatch(b, /<img/, "surtout pas l'icône « unranked » de valorant-api");
-  assert.match(b, /tierb none/, "un emplacement vide, pour que les pseudos restent alignés");
-});
-
-test("rang : sans valorant-api, le nom en texte plutôt qu'un trou", () => {
-  T.setTiers(null, null);
-  const b = T.tierBadge(14, "Gold 3");
-  assert.doesNotMatch(b, /<img/);
-  assert.match(b, />Or 3</, "en français, comme dans le client");
-});
-
-test("rang : le nom venu de l'API est échappé", () => {
-  T.setTiers(null, null);
-  const b = T.tierBadge(14, '<img src=x onerror="alert(1)">');
-  assert.doesNotMatch(b, /<img src=x/);
-  assert.match(b, /&lt;img/);
-});
-
-test("scoreboard : chaque joueur, des deux camps, porte son rang", () => {
-  T.setTiers(BY_NAME, BY_NUM);
-  T.setMe("A", "0");
-  const players = [
-    { ...P("A", "Blue"), tier: { id: 14, name: "Gold 3" } },
-    { ...P("M", "Blue"), tier: { id: 21, name: "Ascendant 1" } },
-    { ...P("E1", "Red"), tier: { id: 21, name: "Ascendant 1" } },
-    { ...P("E2", "Red"), tier: { id: 0, name: "Unrated" } },
-  ];
-  const M = { id: "x", rounds: 13, myTeamId: "Blue", myScore: 13, oppScore: 7, players };
-  const { html } = T.scoreboardHTML(M);
-  assert.equal((html.match(/class="tierb"/g) || []).length, 3, "trois classés, trois icônes");
-  assert.equal((html.match(/tierb none/g) || []).length, 1, "le non-classé : un emplacement vide");
-  assert.match(html, /src="gold3\.png" alt="Or 3"/);
-  assert.equal((html.match(/src="asc1\.png"/g) || []).length, 2, "un Ascendant dans chaque camp");
-});
-
-test("lobby : le rang porte son icône à côté de son nom", () => {
-  T.setTiers(BY_NAME, BY_NUM);
-  const m = { players: [{ ...P("A", "Blue"), tier: { id: 14, name: "Gold 3" } }, P("E1", "Red")],
-    rounds: [R("Blue", { stats: [{ p: "A", kills: 1 }] })], kills: [K(0, 5000, "A", "E1")] };
-  const f = T.matchFacts(m, 1, m.players[0]);
-  const a = f.lobby.find(p => p.name === "A");
-  assert.equal(a.tier, "Gold 3");
-  assert.equal(a.tierId, 14);
 });

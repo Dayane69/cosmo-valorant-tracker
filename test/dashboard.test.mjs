@@ -2,17 +2,12 @@
 // squad, tableau, duos, records, forme, activité). Aucun DOM, aucun réseau.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ctx = vm.createContext({ console, URL, URLSearchParams });
-vm.runInContext(readFileSync(join(root, "app.js"), "utf8") + `
-  globalThis.__d = { dashColors, dashRange, dashActs, dashCurves, squadSessions, dashTable, dashPairs,
-    dashRecords, dashForm, dashActivity, dashKpis, dashDayKey, DASH_PALETTE };`, ctx);
-const X = ctx.__d;
+const X = core;
 
 const MIN = 60000, H = 3600000, DAY = 86400000;
 const NOW = new Date("2026-10-08T20:00:00").getTime();

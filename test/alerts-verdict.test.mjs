@@ -2,22 +2,12 @@
 // croise désormais la PERFORMANCE et le RÉSULTAT au lieu du seul indice.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import vm from "node:vm";
+import { core } from "./core.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-function load() {
-  const ctx = vm.createContext({ console, URL, URLSearchParams });
-  let code = readFileSync(join(root, "app.js"), "utf8");
-  code += `\nglobalThis.__x = { sessionAlerts, relDay, computeVerdict, Z,
-    ALERT_MIN_GAMES, ALERT_TILT, ALERT_RR, ALERT_DAYS, TRIB_PERF_HIGH, TRIB_PERF_LOW,
-    gamingDayStart, DAY_CUTOFF_H };`;
-  vm.runInContext(code, ctx);
-  return ctx.__x;
-}
-const X = load();
+const X = core;
 
 const MIN = 60000, H = 3600000, DAY = 86400000;
 // Un « maintenant » fixe : mercredi 26 août 2026, 12:00 locale.
@@ -311,10 +301,3 @@ test("aucune partie classée : on le dit au lieu d'inventer un verdict", () => {
   assert.match(v.pct, /Lance quelques ranked/);
 });
 
-test("l'arc de la jauge suit exactement les seuils de perf", () => {
-  assert.equal(X.Z[0].to, X.TRIB_PERF_LOW);
-  assert.equal(X.Z[1].from, X.TRIB_PERF_LOW);
-  assert.equal(X.Z[1].to, X.TRIB_PERF_HIGH);
-  assert.equal(X.Z[2].from, X.TRIB_PERF_HIGH);
-  assert.equal(X.Z[2].to, 100);
-});
