@@ -183,7 +183,12 @@ export function createApi({ getStore = storage.getStore, lock = storage.lock, ki
       const raw = Buffer.from(await req.arrayBuffer());
       let dump = null;
       if (raw.length) { try { dump = JSON.parse(raw[0] === 0x1f ? gunzipSync(raw) : raw); } catch (e) { throw fail(400, "Fichier illisible"); } }
-      return json({ ok: true, ...(await importAll(getStore, dump || await readOldSite(getStore, { fetchImpl, now: now() }))) });
+      dump = dump || await readOldSite(getStore, { fetchImpl, now: now() });
+      // Jamais en même temps qu'une mise à jour : elle réécrirait l'historique qu'elle a lu avant l'import.
+      let release = await lock("tick", 110000);
+      for (let i = 0; !release && i < 40; i++) { await new Promise((ok) => setTimeout(ok, 1000)); release = await lock("tick", 110000); }
+      if (!release) throw fail(409, "Mise à jour en cours, réessaie dans une minute");
+      try { return json({ ok: true, ...(await importAll(getStore, dump)) }); } finally { await release(); }
     },
     async export({ req, url }) {
       need(req, url, "admin");

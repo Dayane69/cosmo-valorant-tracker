@@ -13,7 +13,7 @@ function setup(world = {}, env = ENV, docs = { "cosmo-roster": { roster: ROSTER 
     const r = await handle(new Request("http://x/api/" + path, { method, headers, body: body && !(body instanceof Uint8Array) ? JSON.stringify(body) : body }), later);
     return { status: r.status, cache: r.headers.get("cache-control"), raw: r, json: async () => r.json() };
   };
-  return { mem, f, call };
+  return { mem, f, call, locks };
 }
 const admin = { "x-cosmo-code": "admin-code" }, squadCode = { "x-cosmo-code": "squad-code" };
 
@@ -96,4 +96,18 @@ test("route inconnue, pseudo mal écrit", async () => {
   for (const p of ["nope", "constructor", "__proto__"]) assert.equal((await call(p)).status, 404);
   assert.throws(() => parseId("SansTag"), /Pseudo#TAG/);
   assert.deepEqual(parseId(" Dn4 影#404 "), { name: "Dn4 影", tag: "404" });
+});
+
+test("l'import attend la fin d'une mise à jour en cours, puis rend la main", async () => {
+  const { call, mem, locks } = setup();
+  const g = { meta: { id: "old", started_at: "2026-01-01T00:00:00Z" }, stats: {}, teams: {} };
+  const dump = { format: "cosmo-tracker", stores: { "cosmo-history": { "sevendayy#6340": [g] } } };
+  locks.add("tick");
+  const done = call("import", { method: "POST", headers: admin, body: dump });
+  await new Promise((ok) => setTimeout(ok, 200));
+  assert.equal(mem.read("cosmo-history", "sevendayy#6340"), null, "rien n'est écrit pendant la mise à jour");
+  locks.delete("tick");
+  assert.equal((await done).status, 200);
+  assert.equal(mem.read("cosmo-history", "sevendayy#6340").length, 1);
+  assert.equal(locks.size, 0);
 });
